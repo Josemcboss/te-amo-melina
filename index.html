@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Te amo, Melina</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: tender, quiet, one gesture
+   IDEA: a heart built from hundreds of tiny "Te amo" love notes
+   PICTURE: the notes burst from her name and assemble into a beating 3D heart
+   COLOUR and TYPE: night plum ground, rose glow, crimson tags; Cormorant Garamond
+   LAYOUT: one full-screen canvas, name centred, a small replay hint */
+:root{color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%;background:#0b0710;overflow:hidden}
+body{font-family:"Cormorant Garamond",Georgia,serif;-webkit-tap-highlight-color:transparent}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointer}
+.hint{position:fixed;left:0;right:0;bottom:max(18px,env(safe-area-inset-bottom));text-align:center;
+  color:#f6c9d6;opacity:0;font:15px/1.4 system-ui,sans-serif;letter-spacing:.02em;transition:opacity 1.2s;pointer-events:none}
+.hint.on{opacity:.55}
+.intro{position:fixed;inset:0;display:grid;place-items:center;align-content:center;gap:18px;background:radial-gradient(circle at 50% 50%,#3a0f2a 0%,#0b0710 70%);
+  color:#ffe6ee;text-align:center;cursor:pointer;transition:opacity .9s;z-index:2;padding:24px}
+.intro.off{opacity:0;pointer-events:none}
+.intro h1{font-weight:500;font-size:clamp(34px,9vw,52px);line-height:1.05;text-shadow:0 0 24px rgba(255,90,130,.7)}
+.intro button{font:600 16px/1 system-ui,sans-serif;color:#fff;background:#e0244f;border:0;border-radius:999px;padding:15px 28px;min-height:44px;cursor:pointer;
+  box-shadow:0 0 0 0 rgba(224,36,79,.6);animation:pulse 1.8s infinite}
+.intro button:focus-visible,.mute:focus-visible{outline:2px solid #fff;outline-offset:3px}
+@keyframes pulse{70%{box-shadow:0 0 0 18px rgba(224,36,79,0)}100%{box-shadow:0 0 0 0 rgba(224,36,79,0)}}
+@media(prefers-reduced-motion:reduce){.intro button{animation:none}}
+.mute{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;width:44px;height:44px;border-radius:50%;border:1px solid rgba(255,200,215,.35);
+  background:rgba(20,8,20,.5);color:#ffd6e0;display:none;place-items:center;cursor:pointer;z-index:3}
+.mute.on{display:grid}
+.mute svg{width:20px;height:20px}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Corazón animado formado por notas que dicen Te amo, con el nombre Melina en el centro"></canvas>
+<p class="hint" id="hint">Toca para repetir</p>
+<div class="intro" id="intro"><h1>Para Melina</h1><button id="go">Toca para abrir</button></div>
+<button class="mute" id="mute" aria-label="Silenciar música"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path id="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+<audio id="music" src="musica.mp3" loop preload="auto"></audio>
+<script>
+{
+const NAME = "MELINA";
+const WORD = "Te amo";
+const COUNT = 650;
+
+const cv = document.getElementById('c');
+const ctx = cv.getContext('2d');
+const hint = document.getElementById('hint');
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let W, H, DPR, S, sprites = [], parts = [], t0 = performance.now(), started = false;
+const music = document.getElementById('music'), intro = document.getElementById('intro'), muteBtn = document.getElementById('mute');
+
+function resize(){
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = cv.clientWidth || document.documentElement.clientWidth || innerWidth || 390;
+  H = cv.clientHeight || document.documentElement.clientHeight || innerHeight || 760;
+  cv.width = W * DPR; cv.height = H * DPR;
+  ctx.setTransform(DPR,0,0,DPR,0,0);
+  S = Math.min(W, H * 0.9) * 0.36; // heart radius in px
+  makeSprites();
+}
+
+// Pre-render the little "Te amo" tags
+function makeSprites(){
+  const cols = ['#e0244f','#c9143f','#f03a5f','#b80f37','#ff5a7a'];
+  const base = Math.max(7, S * 0.052);
+  sprites = [];
+  for (let i = 0; i < 10; i++){
+    const fs = base * (0.75 + Math.random() * 0.7);
+    const c = document.createElement('canvas');
+    const g = c.getContext('2d');
+    g.font = `600 ${fs}px system-ui, sans-serif`;
+    const tw = g.measureText(WORD).width;
+    const pw = tw + fs * 0.6, ph = fs * 1.35;
+    c.width = Math.ceil(pw * DPR); c.height = Math.ceil(ph * DPR);
+    g.scale(DPR, DPR);
+    g.fillStyle = cols[i % cols.length];
+    g.beginPath(); g.roundRect ? g.roundRect(0,0,pw,ph,fs*0.18) : g.rect(0,0,pw,ph); g.fill();
+    g.font = `600 ${fs}px system-ui, sans-serif`;
+    g.fillStyle = i % 4 === 0 ? '#ffe3ea' : '#ffffff';
+    g.textBaseline = 'middle';
+    g.fillText(WORD, fs * 0.3, ph / 2 + fs * 0.04);
+    sprites.push({c, w: pw, h: ph});
+  }
+}
+
+// Random point inside a heart: (x²+y²−1)³ − x²y³ ≤ 0
+function heartPoint(){
+  for(;;){
+    const x = (Math.random() * 2 - 1) * 1.15;
+    const y = Math.random() * 2.35 - 1.05;
+    const a = x*x + y*y - 1;
+    const f = a*a*a - x*x*y*y*y;
+    if (f <= 0){
+      const depth = Math.min(1, -f * 6);           // thicker in the middle
+      const z = (Math.random() * 2 - 1) * 0.38 * Math.sqrt(depth + 0.05);
+      return {x, y: -y, z};
+    }
+  }
+}
+
+function build(){
+  parts = [];
+  for (let i = 0; i < COUNT; i++){
+    const p = heartPoint();
+    const ang = Math.random() * Math.PI * 2, r = 0.05 + Math.random() * 0.15;
+    parts.push({
+      tx: p.x, ty: p.y + 0.12, tz: p.z,
+      sx: Math.cos(ang) * r, sy: Math.sin(ang) * r, sz: (Math.random() - .5) * .1,
+      rot: (Math.random() - .5) * 0.6,
+      spr: sprites[(Math.random() * sprites.length) | 0],
+      delay: 1.6 + Math.pow(Math.random(), 1.6) * 2.6,
+      tw: Math.random() * Math.PI * 2
+    });
+  }
+  t0 = performance.now();
+  hint.classList.remove('on');
+}
+
+const ease = x => 1 - Math.pow(1 - x, 3);
+const clamp = x => x < 0 ? 0 : x > 1 ? 1 : x;
+
+function frame(now){
+  requestAnimationFrame(frame);
+  try { draw(now); } catch(e){ console.error(e); }
+}
+function draw(now){
+  if (!started){ ctx.fillStyle = '#0b0710'; ctx.fillRect(0, 0, W, H); return; }
+  const t = (now - t0) / 1000;
+  const cx = W / 2, cy = H / 2;
+
+  // background: deep plum with a breathing rose glow
+  ctx.fillStyle = '#0b0710'; ctx.fillRect(0, 0, W, H);
+  const glowA = clamp(t / 1.2);
+  const beat = 1 + 0.05 * Math.pow(Math.max(0, Math.sin(t * 2.6)), 6) + 0.025 * Math.pow(Math.max(0, Math.sin(t * 2.6 - 0.7)), 6);
+  const rg = ctx.createRadialGradient(cx, cy, 0, cx, cy, Math.max(W, H) * 0.62);
+  rg.addColorStop(0, `rgba(214,40,86,${0.55 * glowA})`);
+  rg.addColorStop(0.35, `rgba(120,24,70,${0.42 * glowA})`);
+  rg.addColorStop(1, 'rgba(24,14,40,0)');
+  ctx.fillStyle = rg; ctx.fillRect(0, 0, W, H);
+
+  // 3D sway + heartbeat
+  const yaw = Math.sin(t * 0.55) * (reduce ? 0.25 : 0.55);
+  const pitch = Math.sin(t * 0.37) * 0.12;
+  const cyw = Math.cos(yaw), syw = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const grow = 0.55 + 0.45 * ease(clamp((t - 1.6) / 4.5));
+  const scale = S * grow * beat;
+  const F = 3.2;
+
+  const list = [];
+  for (const p of parts){
+    const k = ease(clamp((t - p.delay) / 1.4));
+    if (k <= 0) continue;
+    let x = p.sx + (p.tx - p.sx) * k, y = p.sy + (p.ty - p.sy) * k, z = p.sz + (p.tz - p.sz) * k;
+    const x1 = x * cyw - z * syw, z1 = x * syw + z * cyw;
+    const y1 = y * cp - z1 * sp, z2 = y * sp + z1 * cp;
+    const persp = F / (F + z2);
+    list.push({p, k, X: cx + x1 * scale * persp, Y: cy + y1 * scale * persp, z: z2, s: persp});
+  }
+  list.sort((a, b) => b.z - a.z);
+  for (const o of list){
+    const sp2 = o.p.spr, sc = o.s * (0.5 + 0.5 * o.k) * grow;
+    const shade = 0.55 + 0.45 * clamp(1 - (o.z + 0.4) / 0.8);
+    ctx.globalAlpha = Math.min(1, o.k * 1.4) * shade * (0.88 + 0.12 * Math.sin(t * 3 + o.p.tw));
+    ctx.save();
+    ctx.translate(o.X, o.Y);
+    ctx.rotate(o.p.rot * o.k);
+    ctx.drawImage(sp2.c, -sp2.w * sc / 2, -sp2.h * sc / 2, sp2.w * sc, sp2.h * sc);
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+
+  // the name, glowing in the middle
+  const nA = clamp((t - 0.2) / 1.1);
+  const fs = Math.max(30, S * 0.3) * (0.96 + 0.04 * beat) * (0.9 + 0.1 * ease(nA));
+  ctx.font = `600 ${fs}px "Cormorant Garamond", Georgia, serif`;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  const ny = cy + S * 0.06;
+  ctx.globalAlpha = nA;
+  ctx.shadowColor = 'rgba(255,90,130,0.95)'; ctx.shadowBlur = fs * 0.55;
+  ctx.fillStyle = '#ffe6ee'; ctx.fillText(NAME, cx, ny);
+  ctx.shadowBlur = fs * 0.18; ctx.shadowColor = 'rgba(255,255,255,0.9)';
+  ctx.fillStyle = '#ffffff'; ctx.fillText(NAME, cx, ny);
+  ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+
+  if (t > 7) hint.classList.add('on');
+}
+
+const onResize = () => { resize(); for (const p of parts) p.spr = sprites[(Math.random() * sprites.length) | 0]; };
+addEventListener('resize', onResize);
+const ro = new ResizeObserver(onResize); ro.observe(cv);
+function start(){
+  if (started) return;
+  started = true; resize(); build();
+  intro.classList.add('off');
+  muteBtn.classList.add('on');
+  try { music.currentTime = 0; const pr = music.play(); if (pr) pr.catch(() => {}); } catch(e){}
+}
+intro.addEventListener('click', start);
+cv.addEventListener('click', () => { if (started) build(); });
+addEventListener('keydown', e => { if (started && (e.key === ' ' || e.key === 'Enter') && e.target === document.body) build(); });
+muteBtn.addEventListener('click', () => {
+  music.muted = !music.muted;
+  if (!music.muted && music.paused) music.play().catch(() => {});
+  document.getElementById('wave').style.display = music.muted ? 'none' : '';
+  muteBtn.setAttribute('aria-label', music.muted ? 'Activar música' : 'Silenciar música');
+});
+
+resize(); build();
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
