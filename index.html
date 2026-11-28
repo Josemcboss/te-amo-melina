@@ -33,6 +33,13 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointe
   background:rgba(20,8,20,.5);color:#ffd6e0;display:none;place-items:center;cursor:pointer;z-index:3}
 .mute.on{display:grid}
 .mute svg{width:20px;height:20px}
+.vol{position:fixed;top:max(14px,env(safe-area-inset-top));right:66px;height:44px;display:none;align-items:center;gap:8px;padding:0 14px;border-radius:999px;
+  background:rgba(20,8,20,.5);border:1px solid rgba(255,200,215,.35);z-index:3}
+.vol.on{display:flex}
+.vol input{-webkit-appearance:none;appearance:none;width:min(120px,28vw);height:4px;border-radius:4px;background:linear-gradient(to right,#ff5a7a var(--v,60%),rgba(255,214,224,.3) var(--v,60%));cursor:pointer}
+.vol input::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:18px;border-radius:50%;background:#ffe6ee;border:0;box-shadow:0 0 8px rgba(255,90,130,.8)}
+.vol input::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#ffe6ee;border:0}
+.vol input:focus-visible{outline:2px solid #fff;outline-offset:6px}
 </style>
 </head>
 <body>
@@ -40,6 +47,7 @@ canvas{position:fixed;inset:0;width:100%;height:100%;display:block;cursor:pointe
 <p class="hint" id="hint">Toca para repetir</p>
 <div class="intro" id="intro"><h1>Para Melina</h1><button id="go">Toca para abrir</button></div>
 <button class="mute" id="mute" aria-label="Silenciar música"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z" fill="currentColor"/><path id="wave" d="M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg></button>
+<div class="vol" id="vol"><input type="range" id="volume" min="0" max="100" value="60" aria-label="Volumen de la música"></div>
 <audio id="music" src="musica.mp3" loop preload="auto"></audio>
 <script>
 {
@@ -198,8 +206,33 @@ function start(){
   started = true; resize(); build();
   intro.classList.add('off');
   muteBtn.classList.add('on');
+  document.getElementById('vol').classList.add('on');
+  setupGain();
   try { music.currentTime = 0; const pr = music.play(); if (pr) pr.catch(() => {}); } catch(e){}
 }
+// Volume: a GainNode works on iPhone too (iOS ignores audio.volume)
+const volIn = document.getElementById('volume');
+let gain = null;
+function setupGain(){
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC || gain) return;
+    const ac = new AC();
+    const src = ac.createMediaElementSource(music);
+    gain = ac.createGain();
+    src.connect(gain).connect(ac.destination);
+    if (ac.state === 'suspended') ac.resume();
+  } catch(e){ gain = null; }
+  applyVol();
+}
+function applyVol(){
+  const v = volIn.value / 100;
+  volIn.style.setProperty('--v', volIn.value + '%');
+  if (gain) { gain.gain.value = v * v; music.volume = 1; } else music.volume = v * v;
+}
+volIn.addEventListener('input', applyVol);
+volIn.addEventListener('click', e => e.stopPropagation());
+applyVol();
 intro.addEventListener('click', start);
 cv.addEventListener('click', () => { if (started) build(); });
 addEventListener('keydown', e => { if (started && (e.key === ' ' || e.key === 'Enter') && e.target === document.body) build(); });
